@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="GitCard turns any public GitHub account into a brutalist black metal bank card.">
+<title>GitCard — Your GitHub identity. Reimagined as a card.</title>
+<style>
+/* ---------- tokens ---------- */
+:root{--k:#000;--w:#f2f2f2;--g:#8c8c8c;--line:rgba(255,255,255,.55);
+--sans:"Helvetica Neue",Helvetica,Arial,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--k);color:var(--w);-webkit-text-size-adjust:100%}
+body{font-family:var(--sans);min-height:100vh;overflow-x:hidden;position:relative;
+padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+/* grain */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:5;opacity:.16;
+background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.2 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.wrap{max-width:620px;margin:0 auto;padding:20px 20px 48px}
+.meta{display:flex;justify-content:space-between;font:11px var(--mono);letter-spacing:.18em;color:var(--g);border-bottom:1px solid var(--line);padding-bottom:10px}
+h1{font:900 clamp(92px,31vw,190px)/.8 "Arial Black",Impact,var(--sans);letter-spacing:-.07em;margin:22px 0 18px -.04em;text-transform:uppercase}
+h1 span{color:transparent;-webkit-text-stroke:2px var(--w);display:block}
+.tag{font:italic 400 20px/1.3 Georgia,"Times New Roman",serif;max-width:22ch;border-left:3px solid var(--w);padding-left:14px;margin-bottom:34px}
+label{display:block;font:11px var(--mono);letter-spacing:.18em;color:var(--g);margin-bottom:8px}
+.row{display:flex;border:1px solid var(--w);background:#050505}
+.row>span{display:grid;place-items:center;padding:0 0 0 16px;font:700 20px var(--mono);color:var(--g)}
+input{flex:1;min-width:0;background:none;border:0;color:var(--w);font:700 20px var(--mono);padding:18px 10px;outline:0;border-radius:0}
+input::placeholder{color:#555}
+button{font:900 15px var(--sans);letter-spacing:.14em;text-transform:uppercase;border-radius:0;border:1px solid var(--w);
+background:var(--w);color:var(--k);padding:0 20px;min-height:56px;cursor:pointer;touch-action:manipulation}
+button:hover:not(:disabled){background:var(--k);color:var(--w)}
+button:focus-visible,input:focus-visible{outline:2px dashed var(--w);outline-offset:3px}
+button:disabled{opacity:.45;cursor:wait}
+.row button{border:0;border-left:1px solid var(--w)}
+.hint{font:12px var(--mono);color:var(--g);margin-top:10px}
+#err{margin-top:20px;border:1px solid var(--w);padding:16px;font:14px/1.5 var(--mono);background:repeating-linear-gradient(135deg,#000 0 6px,#0d0d0d 6px 12px)}
+#err b{display:block;font:900 16px var(--sans);letter-spacing:.08em;margin-bottom:6px;text-transform:uppercase}
+#load{margin-top:24px;font:13px var(--mono);letter-spacing:.1em}
+.bar{height:6px;border:1px solid var(--w);margin-top:10px;overflow:hidden}
+.bar i{display:block;height:100%;width:40%;background:repeating-linear-gradient(90deg,#fff 0 8px,#000 8px 12px);animation:run 1s linear infinite}
+@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+#out{margin-top:30px}
+#cv{display:block;width:100%;height:auto;border:1px solid #555;background:#070707;box-shadow:12px 12px 0 #1a1a1a}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:28px}
+.acts #sh{background:var(--k);color:var(--w)}
+.acts #sh:hover:not(:disabled){background:var(--w);color:var(--k)}
+.note{font:12px/1.6 var(--mono);color:var(--g);margin-top:16px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--w);color:var(--k);
+font:700 13px var(--mono);padding:12px 18px;z-index:9;white-space:nowrap}
+#visits{font:900 15px var(--mono);letter-spacing:.18em;color:var(--w);margin-bottom:10px}
+#visits b{font-size:22px;margin-left:8px}
+footer{margin-top:48px;border-top:1px solid var(--line);padding-top:12px;font:11px/1.6 var(--mono);color:var(--g);letter-spacing:.08em}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.bar i{animation:none;width:100%}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <p class="meta"><span>GITCARD</span><span>BLACK EDITION</span></p>
+    <h1>Git<span>Card</span></h1>
+    <p class="tag">“Your GitHub identity. Reimagined as a card.”</p>
+  </header>
+
+  <form id="f" autocomplete="off" novalidate>
+    <label for="u">GitHub username</label>
+    <div class="row">
+      <span>@</span>
+      <input id="u" name="u" type="text" placeholder="torvalds" maxlength="60" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="GitHub username">
+      <button id="go" type="submit">Generate</button>
+    </div>
+    <p class="hint">Public data only. No login, no token.</p>
+  </form>
+
+  <div id="err" role="alert" hidden></div>
+  <div id="load" hidden aria-live="polite"><span id="ls">Fetching profile</span><div class="bar"><i></i></div></div>
+
+  <section id="out" hidden>
+    <canvas id="cv" role="img" aria-label="Generated GitCard"></canvas>
+    <div class="acts">
+      <button id="dl" type="button">Download PNG</button>
+      <button id="sh" type="button">Share</button>
+    </div>
+    <p class="note" id="note"></p>
+  </section>
+
+  <footer><p id="visits" hidden>VISITS <b id="vc">0</b></p>Data: GitHub REST API · Contributions: github-contributions-api.jogruber.de · Visit counter: counterapi.dev. Not affiliated with GitHub.</footer>
+</main>
+<div id="toast" hidden></div>
+
+<script>
+"use strict";
+/* ================= config ================= */
+const W = 1080, H = 1700, S = 2, M = 76, IW = W - 2 * M;       // card logical size, export scale, margin
+const SANS = '"Arial Black","Helvetica Neue",Helvetica,Arial,sans-serif';
+const BODY = '"Helvetica Neue",Helvetica,Arial,sans-serif';
+const MONO = 'ui-monospace,"SF Mono",Menlo,Consolas,monospace';
+const $ = s => document.querySelector(s);
+const cv = $('#cv');
+let current = null;                                              // { login }
+
+/* ================= utilities ================= */
+const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : n.toLocaleString('en-US');
+const ageOf = d => { const a = new Date(d), n = new Date();
+  let m = (n.getFullYear() - a.getFullYear()) * 12 + n.getMonth() - a.getMonth(); if (n.getDate() < a.getDate()) m--;
+  return Math.floor(m / 12) + 'Y ' + (m % 12) + 'M'; };
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.id); toast.id = setTimeout(() => t.hidden = true, 2200); }
+function fail(title, msg) { const e = $('#err'); e.innerHTML = ''; const b = document.createElement('b'); b.textContent = title;
+  e.append(b, msg); e.hidden = false; }
+const shareLink = () => location.href.split(/[?#]/)[0] + '?u=' + encodeURIComponent(current.login);
+
+/* ================= data ================= */
+class GCError extends Error { constructor(title, msg) { super(msg); this.title = title; } }
+
+async function gh(path) {
+  let r;
+  try { r = await fetch('https://api.github.com' + path, { headers: { Accept: 'application/vnd.github+json' } }); }
+  catch { throw new GCError('Network error', 'Could not reach GitHub. Check your connection and try again.'); }
+  if (r.status === 404) throw new GCError('User not found', 'No public GitHub account with that username. Check the spelling.');
+  if (r.status === 403 || r.status === 429) {
+    const reset = +r.headers.get('x-ratelimit-reset');
+    const when = reset ? new Date(reset * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'later';
+    throw new GCError('Rate limit reached', 'GitHub allows 60 anonymous requests per hour per network. Try again at ' + when + '.');
+  }
+  if (!r.ok) throw new GCError('GitHub error', 'GitHub responded with status ' + r.status + '. Try again shortly.');
+  return r.json();
+}
+
+async function getContribs(login) {                               // returns null when unavailable — never fabricated
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 12000);
+    const r = await fetch('https://github-contributions-api.jogruber.de/v4/' + encodeURIComponent(login) + '?y=last', { signal: ctl.signal });
+    clearTimeout(t); if (!r.ok) return null;
+    const j = await r.json(), c = j.contributions;
+    if (!Array.isArray(c) || !c.length) return null;
+    return { days: c, total: c.reduce((a, d) => a + (d.count || 0), 0) };
+  } catch { return null; }
+}
+
+function loadAvatar(url) {
+  return new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous';
+    i.onload = () => res(i); i.onerror = () => res(null);
+    i.src = url + (url.includes('?') ? '&' : '?') + 's=680'; });
+}
+
+async function fetchAll(login) {
+  const step = t => $('#ls').textContent = t;
+  step('Fetching profile');
+  const user = await gh('/users/' + login);
+  step('Reading repositories');
+  const pages = Math.max(1, Math.min(3, Math.ceil(user.public_repos / 100)));
+  const [chunks, cal, img] = await Promise.all([
+    Promise.all(Array.from({ length: pages }, (_, i) => gh(`/users/${login}/repos?per_page=100&type=owner&page=${i + 1}`))),
+    getContribs(login), loadAvatar(user.avatar_url)]);
+  step('Printing card');
+  const repos = chunks.flat();
+  const own = repos.filter(r => !r.fork);
+  const langs = {}; own.forEach(r => { if (r.language) langs[r.language] = (langs[r.language] || 0) + 1; });
+  const lt = Object.values(langs).reduce((a, b) => a + b, 0);
+  return { user, cal, img, truncated: user.public_repos > repos.length,
+    stars: repos.reduce((a, r) => a + r.stargazers_count, 0), forks: repos.reduce((a, r) => a + r.forks_count, 0),
+    langs: Object.entries(langs).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, c]) => [n, c / lt]),
+    top: [...own].sort((a, b) => b.stargazers_count - a.stargazers_count || b.forks_count - a.forks_count).slice(0, 3) };
+}
+
+/* ================= card renderer ================= */
+function draw(d) {
+  const { user: u, cal } = d, r = rng(u.id), x = cv.getContext('2d');
+  cv.width = W * S; cv.height = H * S; x.setTransform(S, 0, 0, S, 0, 0);
+
+  const T = (s, X, Y, sz, o = {}) => {                              // text with optional manual letter-spacing
+    x.font = `${o.wt || 400} ${sz}px ${o.f || BODY}`; x.fillStyle = o.c || '#f2f2f2'; x.textBaseline = 'alphabetic';
+    if (!o.ls) { x.textAlign = o.a || 'left'; x.fillText(s, X, Y); return x.measureText(s).width; }
+    x.textAlign = 'left'; const w = [...s].reduce((a, c) => a + x.measureText(c).width + o.ls, -o.ls);
+    let px = o.a === 'right' ? X - w : o.a === 'center' ? X - w / 2 : X;
+    for (const c of s) { x.fillText(c, px, Y); px += x.measureText(c).width + o.ls; } return w;
+  };
+  const fit = (s, maxW, sz, wt, f) => { x.font = `${wt} ${sz}px ${f}`;
+    if (x.measureText(s).width <= maxW) return s;
+    while (s.length > 1 && x.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; };
+  const wrap = (s, maxW, n, sz) => { x.font = `400 ${sz}px ${BODY}`; const out = []; let line = '';
+    for (const w of s.split(/\s+/)) { const t = line ? line + ' ' + w : w;
+      if (x.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; if (out.length === n) break; }
+    if (out.length < n && line) out.push(line);
+    if (out.length === n && s.replace(/\s+/g, ' ').length > out.join(' ').length) out[n - 1] = fit(out[n - 1] + ' …', maxW, sz, 400, BODY);
+    return out; };
+  const line = (x1, y1, x2, y2, a = .5, lw = 1.5) => { x.strokeStyle = `rgba(255,255,255,${a})`; x.lineWidth = lw; x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.stroke(); };
+  const box = (X, Y, w, h, a = .55) => { x.strokeStyle = `rgba(255,255,255,${a})`; x.lineWidth = 1.5; x.strokeRect(X, Y, w, h); };
+  const label = (s, X, Y, a) => T(s, X, Y, 17, { f: MONO, c: '#8c8c8c', ls: 3, a });
+
+  /* — black metal base — */
+  x.fillStyle = '#070707'; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 520; i++) { x.fillStyle = `rgba(255,255,255,${.01 + r() * .035})`; x.fillRect(0, r() * H, W, 1); }
+  const g = x.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, 'rgba(255,255,255,.09)'); g.addColorStop(.35, 'rgba(255,255,255,0)'); g.addColorStop(.7, 'rgba(255,255,255,.04)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  box(30, 30, W - 60, H - 60, .85); box(42, 42, W - 84, H - 84, .18);
+  [[30, 30], [W - 30, 30], [30, H - 30], [W - 30, H - 30]].forEach(([a, b]) => { line(a - 14, b, a + 14, b, .9); line(a, b - 14, a, b + 14, .9); });
+  x.save(); x.translate(56, H / 2); x.rotate(-Math.PI / 2); T('PUBLIC DATA / GITHUB REST API / GITCARD', 0, 5, 13, { f: MONO, c: '#666', ls: 4, a: 'center' }); x.restore();
+
+  /* — header, chip, contactless — */
+  T('GITCARD', M, 100, 26, { f: MONO, wt: 700, ls: 8 });
+  T('BLACK EDITION', M + 270, 100, 14, { f: MONO, c: '#8c8c8c', ls: 4 });
+  const cx = M, cy = 150;
+  x.fillStyle = '#111'; x.fillRect(cx, cy, 112, 84); box(cx, cy, 112, 84, .9);
+  line(cx, cy + 28, cx + 112, cy + 28, .6); line(cx, cy + 56, cx + 112, cy + 56, .6); line(cx + 38, cy, cx + 38, cy + 84, .6); line(cx + 74, cy, cx + 74, cy + 84, .6);
+  x.fillStyle = '#f2f2f2'; x.fillRect(cx + 38, cy + 28, 36, 28);
+  x.strokeStyle = '#f2f2f2'; x.lineWidth = 3;
+  [16, 30, 44].forEach(rad => { x.beginPath(); x.arc(cx + 150, cy + 42, rad, -.75, .75); x.stroke(); });
+
+  /* — avatar (monochrome, hatched offset frame) — */
+  const as = 340, ax = W - M - as - 16, ay = 130;
+  x.save(); x.beginPath(); x.rect(ax + 16, ay + 16, as, as); x.clip();
+  for (let i = -as; i < as * 2; i += 9) line(ax + 16 + i, ay + 16 + as, ax + 16 + i + as, ay + 16, .35, 1.5);
+  x.restore(); box(ax + 16, ay + 16, as, as, .9);
+  x.fillStyle = '#000'; x.fillRect(ax, ay, as, as);
+  if (d.img) {
+    const o = document.createElement('canvas'); o.width = o.height = as * S; const q = o.getContext('2d');
+    q.drawImage(d.img, 0, 0, o.width, o.height);
+    try { const im = q.getImageData(0, 0, o.width, o.height), p = im.data;
+      for (let i = 0; i < p.length; i += 4) { let v = .299 * p[i] + .587 * p[i + 1] + .114 * p[i + 2]; v = Math.max(0, Math.min(255, (v - 128) * 1.3 + 122)); p[i] = p[i + 1] = p[i + 2] = v; }
+      q.putImageData(im, 0, 0); } catch {}
+    x.drawImage(o, ax, ay, as, as);
+    for (let yy = 0; yy < as; yy += 4) { x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(ax, ay + yy, as, 1.5); }
+  } else T(u.login[0].toUpperCase(), ax + as / 2, ay + as * .72, 240, { wt: 900, f: SANS, a: 'center', c: '#555' });
+  box(ax, ay, as, as, 1);
+
+  /* — card number from real GitHub ID, validity from creation date — */
+  const num = String(u.id).padStart(16, '0').replace(/(.{4})/g, '$1 ').trim();
+  label('GITHUB ID', M, 292); T(num, M, 338, 40, { f: MONO, wt: 700, ls: 2 });
+  const cd = new Date(u.created_at);
+  label('MEMBER SINCE', M, 396); T(String(cd.getMonth() + 1).padStart(2, '0') + '/' + String(cd.getFullYear()).slice(2), M, 438, 36, { f: MONO, wt: 700 });
+  label('ACCOUNT AGE', M + 250, 396); T(ageOf(u.created_at), M + 250, 438, 36, { f: MONO, wt: 700 });
+
+  /* — name — */
+  let nm = u.login.toUpperCase(), sz = 210; x.font = `900 ${sz}px ${SANS}`;
+  while (x.measureText(nm).width > IW && sz > 90) { sz -= 6; x.font = `900 ${sz}px ${SANS}`; }
+  const nw = x.measureText(nm).width;
+  x.save(); x.translate(M, 612); if (nw > IW) x.scale(IW / nw, 1); T(nm, 0, 0, sz, { wt: 900, f: SANS }); x.restore();
+  line(M, 640, W - M, 640, .8);
+  T(fit((u.name ? u.name.toUpperCase() + '  /  ' : '') + 'github.com/' + u.login, IW, 20, 700, MONO), M, 672, 20, { f: MONO, wt: 700, c: '#bbb' });
+  const bio = (u.bio || '').trim();
+  (bio ? wrap(bio, IW, 3, 28) : ['No public bio.']).forEach((l, i) => T(l, M, 716 + i * 36, 28, { c: bio ? '#cfcfcf' : '#666' }));
+
+  /* — stats (asymmetric grid) — */
+  const cell = (X, Y, w, h, lab, val, s) => { box(X, Y, w, h); label(lab, X + 18, Y + 34); T(val, X + 18, Y + h - 20, s, { wt: 900, f: SANS }); };
+  cell(M, 830, 560, 130, 'STARS EARNED', fmt(d.stars), 84);
+  cell(M + 560, 830, IW - 560, 130, 'PUBLIC REPOS', fmt(u.public_repos), 84);
+  const cw = IW / 3;
+  cell(M, 960, cw, 106, 'FOLLOWERS', fmt(u.followers), 56); cell(M + cw, 960, cw, 106, 'FOLLOWING', fmt(u.following), 56); cell(M + 2 * cw, 960, cw, 106, 'FORKS', fmt(d.forks), 56);
+
+  /* — contribution heatmap — */
+  label('CONTRIBUTIONS / LAST 365 DAYS', M, 1112); T(cal ? fmt(cal.total) : 'N/A', W - M, 1114, 30, { f: MONO, wt: 700, a: 'right' });
+  const gy = 1134;
+  if (cal) {
+    const first = new Date(cal.days[0].date + 'T00:00:00Z').getUTCDay(), cols = Math.ceil((cal.days.length + first) / 7), p = IW / cols;
+    const shade = ['', '#3a3a3a', '#7a7a7a', '#b9b9b9', '#ffffff'];
+    cal.days.forEach((day, i) => { const col = Math.floor((i + first) / 7), row = (i + first) % 7, X = M + col * p, Y = gy + row * p, lv = Math.min(4, day.level | 0);
+      if (lv) { x.fillStyle = shade[lv]; x.fillRect(X, Y, p - 3, p - 3); } else { x.strokeStyle = 'rgba(255,255,255,.2)'; x.lineWidth = 1; x.strokeRect(X + .5, Y + .5, p - 4, p - 4); } });
+  } else {
+    x.setLineDash([8, 6]); box(M, gy, IW, 120, .5); x.setLineDash([]);
+    T('CONTRIBUTION DATA UNAVAILABLE', W / 2, gy + 58, 22, { f: MONO, wt: 700, a: 'center', ls: 3 });
+    T('The public source could not be reached. Nothing was estimated.', W / 2, gy + 92, 17, { f: MONO, a: 'center', c: '#8c8c8c' });
+  }
+
+  /* — languages — */
+  label('LANGUAGES / SHARE OF OWN REPOS' + (d.truncated ? ' (FIRST 300)' : ''), M, 1304);
+  if (d.langs.length) {
+    const shades = ['#ffffff', '#c4c4c4', '#8a8a8a', '#575757', '#333333']; let px = M;
+    d.langs.forEach(([n, f], i) => { const w = Math.max(3, f * IW - 3); x.fillStyle = shades[i]; x.fillRect(px, 1322, w, 26); px += f * IW; });
+    box(M, 1322, IW, 26, .35);
+    d.langs.forEach(([n, f], i) => { const X = M + (i % 2) * (IW / 2), Y = 1386 + Math.floor(i / 2) * 36;
+      x.fillStyle = shades[i]; x.fillRect(X, Y - 18, 18, 18); box(X, Y - 18, 18, 18, .6);
+      const pc = Math.round(f * 100) + '%'; T(pc, X + IW / 2 - 24, Y, 22, { f: MONO, wt: 700, a: 'right' });
+      T(fit(n, IW / 2 - 130, 22, 700, MONO), X + 32, Y, 22, { f: MONO, wt: 700 }); });
+  } else T('NO LANGUAGE DATA', M, 1380, 22, { f: MONO, c: '#666' });
+
+  /* — top repositories — */
+  label('TOP REPOSITORIES', M, 1498); T('#1 = MOST STARRED', W - M, 1498, 15, { f: MONO, c: '#8c8c8c', a: 'right', ls: 2 });
+  if (!d.top.length) T('NO PUBLIC REPOSITORIES', M, 1550, 22, { f: MONO, c: '#666' });
+  d.top.forEach((rp, i) => { const Y = 1544 + i * 46;
+    const meta = `★ ${fmt(rp.stargazers_count)}   FORKS ${fmt(rp.forks_count)}` + (rp.language ? '   ' + rp.language : '');
+    const mt = fit(meta, 400, 20, 700, MONO); const mw = T(mt, W - M, Y, 20, { f: MONO, wt: 700, a: 'right', c: i ? '#bbb' : '#fff' });
+    T('0' + (i + 1), M, Y, 20, { f: MONO, c: '#666' });
+    T(fit(rp.name, IW - mw - 90, 28, 700, MONO), M + 50, Y, 28, { f: MONO, wt: 700 });
+    line(M, Y + 14, W - M, Y + 14, .18, 1); });
+
+  /* — footer + barcode — */
+  const gen = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+  T('GENERATED ' + gen, M, 1640, 15, { f: MONO, c: '#8c8c8c', ls: 3 });
+  let bx = W - M - 230; while (bx < W - M - 2) { const bw = 2 + Math.floor(r() * 4); x.fillStyle = '#f2f2f2'; x.fillRect(bx, 1614, bw, 34); bx += bw + 2 + Math.floor(r() * 3); }
+
+  /* — grain over everything (baked into export) — */
+  const t = document.createElement('canvas'); t.width = t.height = 256; const tq = t.getContext('2d'), im = tq.createImageData(256, 256);
+  for (let i = 0; i < im.data.length; i += 4) { im.data[i] = im.data[i + 1] = im.data[i + 2] = r() * 255; im.data[i + 3] = 255; }
+  tq.putImageData(im, 0, 0); x.save(); x.globalAlpha = .11; x.globalCompositeOperation = 'overlay'; x.fillStyle = x.createPattern(t, 'repeat'); x.fillRect(0, 0, W, H); x.restore();
+}
+
+/* ================= actions ================= */
+function parseName(v) {
+  v = v.trim().replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/^@/, '').split(/[/?#]/)[0];
+  return /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(v) ? v : null;
+}
+
+async function generate(raw) {
+  const login = parseName(raw);
+  $('#err').hidden = true;
+  if (!login) return fail('Invalid username', 'Use 1–39 letters, numbers or single hyphens. Example: torvalds');
+  const btn = $('#go'); btn.disabled = true; $('#out').hidden = true; $('#load').hidden = false;
+  try {
+    const d = await fetchAll(login);
+    draw(d); current = { login: d.user.login };
+    $('#note').textContent = d.cal ? 'Contributions cover the last 365 days.' : 'Contribution data could not be retrieved, so that section is marked unavailable.';
+    $('#out').hidden = false; history.replaceState(null, '', '?u=' + encodeURIComponent(d.user.login));
+    requestAnimationFrame(() => cv.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  } catch (e) {
+    e instanceof GCError ? fail(e.title, e.message) : fail('Something went wrong', 'The card could not be generated. Try again.');
+  } finally { btn.disabled = false; $('#load').hidden = true; }
+}
+
+const toBlob = () => new Promise(res => cv.toBlob(res, 'image/png'));
+
+$('#dl').onclick = async () => {
+  const b = await toBlob(); if (!b) return toast('Export failed');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `gitcard-${current.login}.png`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('PNG saved');
+};
+
+$('#sh').onclick = async () => {
+  const text = `${current.login}'s GitCard`, url = shareLink();
+  try {
+    const b = await toBlob(), f = new File([b], `gitcard-${current.login}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'GitCard', text: text + ' ' + url });
+    else if (navigator.share) await navigator.share({ title: 'GitCard', text, url });
+    else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast('Sharing not supported'); }
+  }
+};
+
+$('#f').addEventListener('submit', e => { e.preventDefault(); $('#u').blur(); generate($('#u').value); });
+/* ================= visit counter (optional, hidden if unavailable) ================= */
+(async function visitCounter() {
+  const h = location.hostname;
+  if (!h || h === 'localhost' || h === '127.0.0.1') return;          // do not count local testing
+  const ns = ('gitcard-' + h).replace(/[^a-z0-9-]/gi, '-').slice(0, 60), key = 'visits';
+  let seen = false; try { seen = sessionStorage.getItem('gc-visit') === '1'; } catch {}
+  try {
+    const r = await fetch(`https://api.counterapi.dev/v1/${ns}/${key}/${seen ? '' : 'up'}`);
+    if (!r.ok) return;
+    const j = await r.json(), n = j.count ?? j.value;
+    if (typeof n !== 'number') return;
+    $('#vc').textContent = n.toLocaleString('en-US'); $('#visits').hidden = false;
+    try { sessionStorage.setItem('gc-visit', '1'); } catch {}
+  } catch {}
+})();
+
+const q = new URLSearchParams(location.search).get('u');
+if (q) { $('#u').value = q; generate(q); }
+</script>
+</body>
+</html>
